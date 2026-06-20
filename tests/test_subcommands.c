@@ -44,6 +44,24 @@ int main(void)
         argparse_free(p);
     }
 
+    /* A subcommand is reachable through a registered alias. */
+    {
+        argparse_t *p = argparse_new("git", "tiny git");
+        argparse_command_t *root = argparse_root(p);
+        argparse_command_t *commit;
+        char *argv[] = {"git", "ci"};
+
+        g_committed = false;
+
+        commit = argparse_command_add(root, "commit", "record changes");
+        ASSERT(argparse_command_add_alias(commit, "ci"), "alias registered");
+        argparse_command_set_handler(commit, commit_handler);
+
+        ASSERT_EQ_INT(7, argparse_run(p, 2, argv));
+        ASSERT(g_committed, "commit handler ran via alias");
+        argparse_free(p);
+    }
+
     /* Persistent (global) flag declared on root, used after the subcommand. */
     {
         bool verbose = false;

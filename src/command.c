@@ -73,6 +73,15 @@ void argparse_command_set_handler(argparse_command_t *cmd,
     }
 }
 
+bool argparse_command_add_alias(argparse_command_t *cmd, const char *alias)
+{
+    if (cmd == NULL || alias == NULL) {
+        return false;
+    }
+    return append_ptr((void ***)&cmd->aliases, &cmd->n_aliases,
+                      &cmd->cap_aliases, (void *)alias);
+}
+
 struct argparse_command *
 argparse_command_find_child(const struct argparse_command *cmd,
                             const char *name)
@@ -82,8 +91,15 @@ argparse_command_find_child(const struct argparse_command *cmd,
         return NULL;
     }
     for (i = 0; i < cmd->n_children; i++) {
-        if (strcmp(cmd->children[i]->name, name) == 0) {
-            return cmd->children[i];
+        struct argparse_command *child = cmd->children[i];
+        size_t a;
+        if (strcmp(child->name, name) == 0) {
+            return child;
+        }
+        for (a = 0; a < child->n_aliases; a++) {
+            if (strcmp(child->aliases[a], name) == 0) {
+                return child;
+            }
         }
     }
     return NULL;
@@ -105,6 +121,7 @@ void argparse_command_free(struct argparse_command *cmd)
         free(cmd->positionals[i]);
     }
     free(cmd->children);
+    free(cmd->aliases);
     free(cmd->flags);
     free(cmd->positionals);
     free(cmd);

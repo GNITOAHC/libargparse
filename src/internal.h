@@ -44,6 +44,9 @@ struct argparse_command {
     struct argparse_command **children;
     size_t n_children, cap_children;
 
+    const char **aliases; // borrowed alternate names matched during descent
+    size_t n_aliases, cap_aliases;
+
     struct argparse_flag **flags;
     size_t n_flags, cap_flags;
 

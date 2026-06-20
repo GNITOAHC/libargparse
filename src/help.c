@@ -115,7 +115,15 @@ void argparse_print_help(argparse_command_t *cmd, FILE *out)
         fputs("\nCommands:\n", out);
         for (i = 0; i < cmd->n_children; i++) {
             const struct argparse_command *child = cmd->children[i];
-            print_item(out, child->name, child->help);
+            char label[160];
+            size_t a;
+            int n = snprintf(label, sizeof(label), "%s", child->name);
+            for (a = 0; a < child->n_aliases && n > 0 && (size_t)n < sizeof(label);
+                 a++) {
+                n += snprintf(label + n, sizeof(label) - (size_t)n, ", %s",
+                              child->aliases[a]);
+            }
+            print_item(out, label, child->help);
         }
     }
 

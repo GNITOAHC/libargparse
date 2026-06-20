@@ -86,6 +86,11 @@ argparse_command_t *argparse_command_add(argparse_command_t *parent,
 void argparse_command_set_handler(argparse_command_t *cmd,
                                   argparse_handler_t handler);
 
+// Register an alternate name for `cmd`, matched during command descent exactly
+// like the command's name. Aliases are borrowed, not copied, and must outlive
+// the parser. Returns false on allocation failure.
+bool argparse_command_add_alias(argparse_command_t *cmd, const char *alias);
+
 // --- Flags (bind-to-variable) --------------------------------------------
 //
 // `sh` is the short option letter (0 for none). `lng` is the long option name
