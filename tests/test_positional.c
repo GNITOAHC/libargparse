@@ -1,7 +1,17 @@
-/* test_positional.c - positional ordering, types, required, too-many. */
+/* test_positional.c - positional ordering, types, required, leftover. */
 
 #include "argparse.h"
 #include "test_runner.h"
+
+static int g_leftover_argc;
+static const char *g_leftover0;
+
+static int capture_leftover(argparse_context_t *ctx)
+{
+    g_leftover_argc = ctx->argc;
+    g_leftover0 = (ctx->argc > 0) ? ctx->argv[0] : NULL;
+    return 0;
+}
 
 int main(void)
 {
@@ -55,16 +65,23 @@ int main(void)
         argparse_free(p);
     }
 
-    /* Too many positionals (before --) is an error. */
+    /* Operands beyond the declared positionals become leftover, even without
+     * a `--` separator. */
     {
         const char *only = "";
         argparse_t *p = argparse_new("one", "");
         argparse_command_t *root = argparse_root(p);
         char *argv[] = {"one", "x", "y"};
 
-        argparse_set_print_errors(p, false);
+        g_leftover_argc = -1;
+        g_leftover0 = NULL;
         argparse_positional_string(root, "only", &only, "");
-        ASSERT_EQ_INT(ARGPARSE_ERR_TOO_MANY_ARGS, argparse_parse(p, 3, argv));
+        argparse_command_set_handler(root, capture_leftover);
+
+        ASSERT_EQ_INT(0, argparse_run(p, 3, argv));
+        ASSERT_STR("x", only);          /* the declared positional is filled */
+        ASSERT_EQ_INT(1, g_leftover_argc); /* "y" spills into leftover */
+        ASSERT_STR("y", g_leftover0);
         argparse_free(p);
     }
 

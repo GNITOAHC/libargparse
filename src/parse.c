@@ -11,10 +11,9 @@
  *   --                stops option parsing; the rest are operands
  *   -                 a lone dash is treated as an operand (e.g. stdin)
  *
- * Operands fill the current command's positionals in declaration order.
- * Operands after `--` that exceed the declared positionals become "leftover"
- * exposed through the handler context. Operands before `--` that exceed the
- * positionals are an error.
+ * Operands fill the current command's positionals in declaration order. Any
+ * operand beyond the declared positionals becomes "leftover" (exposed through
+ * the handler context), along with everything after it; `--` is not required.
  */
 
 #include <string.h>
@@ -290,14 +289,11 @@ argparse_status_t argparse_parse_tree(struct argparse *parser, int argc,
             continue;
         }
 
-        /* No positional slot left for this operand. */
-        if (opts_ended) {
-            ctx->argv = &argv[i];
-            ctx->argc = argc - i;
-            break;
-        }
-        return argparse_fail(parser, ARGPARSE_ERR_TOO_MANY_ARGS,
-                             "unexpected argument '%s'", tok);
+        /* No positional slot left: this operand and everything after it become
+         * leftover, whether or not `--` was used to end option parsing. */
+        ctx->argv = &argv[i];
+        ctx->argc = argc - i;
+        break;
     }
 
     return check_required(parser, cmd);

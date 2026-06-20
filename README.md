@@ -79,10 +79,11 @@ argparse_flag_persistent(vf, true);
 | `--`             | stop option parsing; the rest are operands |
 | `-`              | a lone dash is an operand (e.g. stdin)     |
 
-Operands fill the current command's positionals in order. Operands **after** `--`
-beyond the declared positionals become _leftover_, reachable from a handler via
-`ctx->argc` / `ctx->argv` (handy for passthrough, e.g. `mytool exec -- ls -la`).
-Excess operands **before** `--` are an error.
+Operands fill the current command's positionals in order. Any operand beyond the
+declared positionals becomes _leftover_ (along with everything after it),
+reachable from a handler via `ctx->argc` / `ctx->argv` — handy for passthrough,
+e.g. both `mytool exec -- ls -la` and `mytool exec ls -la` work. A `--`
+separator is no longer required to collect leftover args.
 
 `-h` / `--help` is handled automatically (toggle with `argparse_set_auto_help`).
 Parse errors are printed to stderr by default (toggle with
