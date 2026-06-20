@@ -56,43 +56,29 @@ static argparse_status_t handle_long(struct argparse *p,
     char *tok = argv[*i];
     const char *body = tok + 2; /* skip the leading "--" */
     const char *eq = strchr(body, '=');
-    char name[128];
-    const char *inline_value = NULL;
+    /* The name is the slice of `body` before any '='. We never copy it, so a
+     * long name cannot be silently truncated into a match for a shorter one. */
+    const char *name = body;
+    size_t name_len = eq != NULL ? (size_t)(eq - body) : strlen(body);
+    const char *inline_value = eq != NULL ? eq + 1 : NULL;
     struct argparse_flag *flag;
 
-    if (eq != NULL) {
-        size_t len = (size_t)(eq - body);
-        if (len >= sizeof(name)) {
-            len = sizeof(name) - 1;
-        }
-        memcpy(name, body, len);
-        name[len] = '\0';
-        inline_value = eq + 1;
-    } else {
-        size_t len = strlen(body);
-        if (len >= sizeof(name)) {
-            len = sizeof(name) - 1;
-        }
-        memcpy(name, body, len);
-        name[len] = '\0';
-    }
-
-    if (p->auto_help && strcmp(name, "help") == 0 &&
+    if (p->auto_help && name_len == 4 && memcmp(name, "help", 4) == 0 &&
         argparse_flag_find_long(cmd, "help") == NULL) {
         argparse_print_help(cmd, stdout);
         return ARGPARSE_HELP_REQUESTED;
     }
 
-    flag = argparse_flag_find_long(cmd, name);
+    flag = argparse_flag_find_long_n(cmd, name, name_len);
     if (flag == NULL) {
         return argparse_fail(p, ARGPARSE_ERR_UNKNOWN_FLAG,
-                             "unknown flag '--%s'", name);
+                             "unknown flag '--%.*s'", (int)name_len, name);
     }
 
     if (flag->type == ARG_BOOL) {
         if (inline_value != NULL) {
-            argparse_status_t s =
-                assign_value(p, ARG_BOOL, flag->out, inline_value, name);
+            argparse_status_t s = assign_value(p, ARG_BOOL, flag->out,
+                                               inline_value, flag->long_name);
             if (s != ARGPARSE_OK) {
                 return s;
             }
@@ -108,14 +94,15 @@ static argparse_status_t handle_long(struct argparse *p,
     if (inline_value == NULL) {
         if (*i + 1 >= argc) {
             return argparse_fail(p, ARGPARSE_ERR_MISSING_VALUE,
-                                 "flag '--%s' requires a value", name);
+                                 "flag '--%s' requires a value",
+                                 flag->long_name);
         }
         inline_value = argv[*i + 1];
         (*i)++;
     }
     {
-        argparse_status_t s =
-            assign_value(p, flag->type, flag->out, inline_value, name);
+        argparse_status_t s = assign_value(p, flag->type, flag->out,
+                                           inline_value, flag->long_name);
         if (s != ARGPARSE_OK) {
             return s;
         }

@@ -102,6 +102,21 @@ static struct argparse_flag *find_long_local(struct argparse_command *cmd,
     return NULL;
 }
 
+/* Search a single command's flag list, matching exactly `len` bytes. */
+static struct argparse_flag *find_long_local_n(struct argparse_command *cmd,
+                                               const char *long_name, size_t len)
+{
+    size_t i;
+    for (i = 0; i < cmd->n_flags; i++) {
+        const char *name = cmd->flags[i]->long_name;
+        if (name != NULL && strncmp(name, long_name, len) == 0 &&
+            name[len] == '\0') {
+            return cmd->flags[i];
+        }
+    }
+    return NULL;
+}
+
 struct argparse_flag *argparse_flag_find_short(struct argparse_command *cmd,
                                                char short_name)
 {
@@ -129,6 +144,23 @@ struct argparse_flag *argparse_flag_find_long(struct argparse_command *cmd,
     }
     for (; node != NULL; node = node->parent) {
         struct argparse_flag *flag = find_long_local(node, long_name);
+        if (flag != NULL && (node == cmd || flag->persistent)) {
+            return flag;
+        }
+    }
+    return NULL;
+}
+
+struct argparse_flag *argparse_flag_find_long_n(struct argparse_command *cmd,
+                                                const char *long_name,
+                                                size_t len)
+{
+    struct argparse_command *node = cmd;
+    if (long_name == NULL) {
+        return NULL;
+    }
+    for (; node != NULL; node = node->parent) {
+        struct argparse_flag *flag = find_long_local_n(node, long_name, len);
         if (flag != NULL && (node == cmd || flag->persistent)) {
             return flag;
         }

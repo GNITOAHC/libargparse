@@ -92,6 +92,13 @@ struct argparse_flag *argparse_flag_find_short(struct argparse_command *cmd,
 struct argparse_flag *argparse_flag_find_long(struct argparse_command *cmd,
                                               const char *long_name);
 
+// flag.c: like argparse_flag_find_long, but matches the first `len` bytes of
+// `long_name` against the full registered name. This lets the parser look up a
+// flag from a token slice without copying or truncating it.
+struct argparse_flag *argparse_flag_find_long_n(struct argparse_command *cmd,
+                                                const char *long_name,
+                                                size_t len);
+
 // convert.c: convert `text` into the slot pointed at by a flag/positional of
 // the given type. Returns true on success, false on a conversion failure.
 bool argparse_convert(arg_type_t type, const char *text, void *out);
