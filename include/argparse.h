@@ -47,7 +47,7 @@ typedef struct argparse_context {
     argparse_command_t *command; // the matched (leaf) command
     int argc;                    // count of leftover args (after `--` / extras)
     char **argv;                 // the leftover args themselves
-    void *userdata;              // whatever was set via argparse_set_userdata
+    void *userdata; // per-command userdata if set, else the parser-global one
 } argparse_context_t;
 
 // A command handler. Return value becomes the result of argparse_run.
@@ -90,6 +90,11 @@ void argparse_command_set_handler(argparse_command_t *cmd,
 // like the command's name. Aliases are borrowed, not copied, and must outlive
 // the parser. Returns false on allocation failure.
 bool argparse_command_add_alias(argparse_command_t *cmd, const char *alias);
+
+// Attach an opaque pointer to `cmd`. When `cmd` (or one of its descendants that
+// sets none of its own) is the matched command, this value is surfaced to the
+// handler via ctx->userdata, taking precedence over argparse_set_userdata.
+void argparse_command_set_userdata(argparse_command_t *cmd, void *userdata);
 
 // --- Flags (bind-to-variable) --------------------------------------------
 //

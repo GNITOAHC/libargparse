@@ -54,6 +54,7 @@ struct argparse_command {
     size_t n_pos, cap_pos;
 
     argparse_handler_t handler;
+    void *userdata; // per-command override for ctx->userdata, or NULL
 };
 
 // The parser owns the whole tree plus shared state.

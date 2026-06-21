@@ -20,6 +20,14 @@ static int remote_add_handler(argparse_context_t *ctx)
     return 0;
 }
 
+static const char *g_seen_userdata;
+
+static int userdata_handler(argparse_context_t *ctx)
+{
+    g_seen_userdata = (const char *)ctx->userdata;
+    return 0;
+}
+
 int main(void)
 {
     TEST_BEGIN();
@@ -99,6 +107,34 @@ int main(void)
         ASSERT_EQ_INT(0, argparse_run(p, 5, argv));
         ASSERT_STR("origin", name);
         ASSERT_STR("http://x", url);
+        argparse_free(p);
+    }
+
+    /* Per-command userdata overrides the parser-global value for its handler. */
+    {
+        argparse_t *p = argparse_new("git", "");
+        argparse_command_t *root = argparse_root(p);
+        argparse_command_t *commit, *status;
+
+        argparse_set_userdata(p, (void *)"global");
+        commit = argparse_command_add(root, "commit", "");
+        argparse_command_set_userdata(commit, (void *)"commit-data");
+        argparse_command_set_handler(commit, userdata_handler);
+        status = argparse_command_add(root, "status", "");
+        argparse_command_set_handler(status, userdata_handler);
+
+        {
+            char *argv[] = {"git", "commit"};
+            g_seen_userdata = NULL;
+            ASSERT_EQ_INT(0, argparse_run(p, 2, argv));
+            ASSERT_STR("commit-data", g_seen_userdata); /* own value wins */
+        }
+        {
+            char *argv[] = {"git", "status"};
+            g_seen_userdata = NULL;
+            ASSERT_EQ_INT(0, argparse_run(p, 2, argv));
+            ASSERT_STR("global", g_seen_userdata); /* falls back to global */
+        }
         argparse_free(p);
     }
 

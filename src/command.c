@@ -73,6 +73,13 @@ void argparse_command_set_handler(argparse_command_t *cmd,
     }
 }
 
+void argparse_command_set_userdata(argparse_command_t *cmd, void *userdata)
+{
+    if (cmd != NULL) {
+        cmd->userdata = userdata;
+    }
+}
+
 bool argparse_command_add_alias(argparse_command_t *cmd, const char *alias)
 {
     if (cmd == NULL || alias == NULL) {

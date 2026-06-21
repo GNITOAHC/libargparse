@@ -95,7 +95,18 @@ int argparse_run(argparse_t *parser, int argc, char **argv)
         return -(int)status;
     }
 
-    ctx.userdata = parser->userdata;
+    /* Resolve userdata: the matched command's own value, or the nearest
+     * ancestor's, falling back to the parser-global one. */
+    {
+        struct argparse_command *node;
+        ctx.userdata = parser->userdata;
+        for (node = matched; node != NULL; node = node->parent) {
+            if (node->userdata != NULL) {
+                ctx.userdata = node->userdata;
+                break;
+            }
+        }
+    }
     if (matched->handler != NULL) {
         return matched->handler(&ctx);
     }
