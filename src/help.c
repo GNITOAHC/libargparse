@@ -127,9 +127,12 @@ void argparse_print_help(argparse_command_t *cmd, FILE *out)
         }
     }
 
-    /* Flags: the command's own, then inherited persistent flags from ancestors.
-     */
-    if (has_any_flag(cmd)) {
+    /* Options: own flags, inherited persistent flags, then auto-injected
+     * -h/--help unless the user declared their own. */
+    bool show_auto_help = argparse_flag_find_short(cmd, 'h') == NULL &&
+                          argparse_flag_find_long(cmd, "help") == NULL;
+
+    if (has_any_flag(cmd) || show_auto_help) {
         const struct argparse_command *node;
         bool printed_header = false;
 
@@ -154,6 +157,13 @@ void argparse_print_help(argparse_command_t *cmd, FILE *out)
                 }
                 print_item(out, label, flag->help);
             }
+        }
+
+        if (show_auto_help) {
+            if (!printed_header) {
+                fputs("\nOptions:\n", out);
+            }
+            print_item(out, "-h, --help", "Show this help message and exit");
         }
     }
 }
