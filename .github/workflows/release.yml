@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    name: Check tag matches header version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compare tag with ARGPARSE_VERSION_* in include/argparse.h
+        shell: bash
+        run: |
+          get() { sed -n "s/^#define ARGPARSE_VERSION_$1 \([0-9][0-9]*\)[[:space:]]*$/\1/p" include/argparse.h; }
+          header_version="$(get MAJOR).$(get MINOR).$(get PATCH)"
+          tag_version="${GITHUB_REF_NAME#v}"
+          tag_version="${tag_version%%-*}" # v0.2.0-rc.1 -> 0.2.0
+          echo "header: $header_version, tag: $GITHUB_REF_NAME"
+          if [ "$header_version" != "$tag_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match header version $header_version"
+            exit 1
+          fi
+
+  test-unix:
+    name: Test (${{ matrix.os }}, ${{ matrix.cc }})
+    needs: check-version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, cc: gcc }
+          - { os: ubuntu-latest, cc: clang }
+          - { os: macos-latest, cc: clang }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: make CC=${{ matrix.cc }} static shared examples
+      - name: Test
+        run: make CC=${{ matrix.cc }} test
+
+  test-mingw:
+    name: Test (windows-latest, mingw-gcc)
+    needs: check-version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make mingw-w64-ucrt-x86_64-gcc
+      - name: Build
+        run: make CC=gcc static examples
+      - name: Test
+        run: make CC=gcc test
+
+  test-msvc:
+    name: Test (windows-latest, msvc)
+    needs: check-version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build and test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force build | Out-Null
+          $src = Get-ChildItem src\*.c | ForEach-Object { $_.FullName }
+
+          # Static library
+          cl /nologo /std:c11 /W4 /Iinclude /c $src /Fo:build\
+          if ($LASTEXITCODE) { exit 1 }
+          lib /nologo /OUT:build\argparse.lib build\*.obj
+          if ($LASTEXITCODE) { exit 1 }
+
+          # Examples
+          foreach ($ex in Get-ChildItem examples\*.c) {
+            cl /nologo /std:c11 /W4 /Iinclude $ex.FullName build\argparse.lib /Fo:build\ /Fe:"build\$($ex.BaseName).exe"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
+          # Tests
+          $failed = $false
+          foreach ($t in Get-ChildItem tests\test_*.c) {
+            cl /nologo /std:c11 /W4 /Iinclude /Itests $t.FullName build\argparse.lib /Fo:build\ /Fe:"build\$($t.BaseName).exe"
+            if ($LASTEXITCODE) { exit 1 }
+            Write-Host "==> $($t.BaseName)"
+            & "build\$($t.BaseName).exe"
+            if ($LASTEXITCODE) { $failed = $true }
+          }
+          if ($failed) { Write-Host "TESTS FAILED"; exit 1 }
+          Write-Host "ALL TESTS PASSED"
+
+  release:
+    name: Create GitHub release
+    needs: [test-unix, test-mingw, test-msvc]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease="--prerelease" ;; # e.g. v0.2.0-rc.1
+          esac
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            $prerelease

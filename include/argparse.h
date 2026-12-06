@@ -19,6 +19,29 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+// Library version (semver). Bump these in the release commit; the release
+// workflow refuses to publish a tag vX.Y.Z that does not match them.
+#define ARGPARSE_VERSION_MAJOR 0
+#define ARGPARSE_VERSION_MINOR 1
+#define ARGPARSE_VERSION_PATCH 0
+
+// Single integer for compile-time checks, e.g.
+//   #if ARGPARSE_VERSION_NUM >= ARGPARSE_VERSION_ENCODE(0, 2, 0)
+#define ARGPARSE_VERSION_ENCODE(major, minor, patch)                           \
+    ((major) * 10000 + (minor) * 100 + (patch))
+#define ARGPARSE_VERSION_NUM                                                   \
+    ARGPARSE_VERSION_ENCODE(ARGPARSE_VERSION_MAJOR, ARGPARSE_VERSION_MINOR,    \
+                            ARGPARSE_VERSION_PATCH)
+
+// Version string, e.g. "0.1.0". Two-level expansion so the macro values,
+// not their names, are stringified.
+#define ARGPARSE_STRINGIFY_(x) #x
+#define ARGPARSE_STRINGIFY(x) ARGPARSE_STRINGIFY_(x)
+#define ARGPARSE_VERSION                                                       \
+    ARGPARSE_STRINGIFY(ARGPARSE_VERSION_MAJOR)                                 \
+    "." ARGPARSE_STRINGIFY(ARGPARSE_VERSION_MINOR) "." ARGPARSE_STRINGIFY(     \
+        ARGPARSE_VERSION_PATCH)
+
 #ifdef __cplusplus
 extern "C" {
 #endif
